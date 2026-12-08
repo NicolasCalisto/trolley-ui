@@ -1,4 +1,5 @@
 import { FontAwesome5 } from "@expo/vector-icons";
+import { BottomDock } from "@/components/modal/bottomDock";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -145,6 +146,7 @@ export default function FinishedScreen() {
           )}
         />
       )}
+      <BottomDock active="/tabs/finished" />
     </View>
   );
 }

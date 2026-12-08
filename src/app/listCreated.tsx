@@ -1,5 +1,6 @@
 import { addListProduct, getListProducts } from "@/services/listProducts";
 import { BottomDock } from "@/components/modal/bottomDock";
+import { CatalogManagerModal } from "@/components/modal/catalogManager";
 import {
   getListById,
   updateListName,
@@ -7,7 +8,17 @@ import {
 } from "@/services/lists";
 import { getProducts } from "@/services/products";
 import { getFavorites } from "@/services/favorites";
-import type { ListProduct, Product, ShoppingList } from "@/services/types";
+import {
+  deleteCategory,
+  getCategories,
+  updateCategory,
+} from "@/services/categories";
+import type {
+  Category,
+  ListProduct,
+  Product,
+  ShoppingList,
+} from "@/services/types";
 import { colors, fonts, radius, spacing, TOUCH_TARGET, typography } from "@/theme";
 import { errorMessage } from "@/theme/listStatus";
 import { FontAwesome5 } from "@expo/vector-icons";
@@ -65,12 +76,21 @@ export default function EmptyBasket() {
   const [searchAttempt, setSearchAttempt] = useState(0);
   const searching = search.trim().length > 0;
   const [browse, setBrowse] = useState<
-    { kind: "category"; name: string } | { kind: "favorites" } | null
+    { kind: "category"; id?: number; name: string } | { kind: "favorites" } | null
   >(null);
   const [browseItems, setBrowseItems] = useState<Product[] | null>(null);
   const [browseLoading, setBrowseLoading] = useState(false);
   const [browseError, setBrowseError] = useState<string | null>(null);
   const [browseAttempt, setBrowseAttempt] = useState(0);
+  const [catalogVisible, setCatalogVisible] = useState(false);
+  const [catalogTab, setCatalogTab] = useState<"PRODUCTS" | "CATEGORIES">(
+    "PRODUCTS",
+  );
+  const [catalogInitialName, setCatalogInitialName] = useState("");
+  const [extraCategories, setExtraCategories] = useState<Category[]>([]);
+  const [apiCategories, setApiCategories] = useState<Category[] | null>(null);
+  const [editingSection, setEditingSection] = useState(false);
+  const [sectionNameDraft, setSectionNameDraft] = useState("");
 
   // Ao voltar da tela da cestinha, recarrega os itens (podem ter sido removidos).
   const [favoriteProducts, setFavoriteProducts] = useState<Product[]>([]);
@@ -131,6 +151,12 @@ export default function EmptyBasket() {
   }, [listId]);
 
   useEffect(() => {
+    getCategories()
+      .then(setApiCategories)
+      .catch((error) => Alert.alert("Ops", errorMessage(error)));
+  }, []);
+
+  useEffect(() => {
     if (!searching || catalog !== null) return;
 
     const controller = new AbortController();
@@ -164,6 +190,41 @@ export default function EmptyBasket() {
   const searchResults = (catalog ?? []).filter((product) =>
     normalizeSearch(product.name).includes(normalizeSearch(search)),
   );
+  const knownSections = apiCategories
+    ? apiCategories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        hint:
+          SECTIONS.find(
+            (section) =>
+              normalizeSearch(section.name) ===
+              normalizeSearch(category.name),
+          )?.hint ?? "Produtos da categoria",
+        icon:
+          SECTIONS.find(
+            (section) =>
+              normalizeSearch(section.name) ===
+              normalizeSearch(category.name),
+          )?.icon ?? ("box-open" as IconName),
+      }))
+    : SECTIONS.map((section) => ({
+        ...section,
+        id: undefined,
+      }));
+  const sections = [
+    ...knownSections,
+    ...extraCategories
+      .filter(
+        (category) =>
+          !knownSections.some((section) => section.id === category.id),
+      )
+      .map((category) => ({
+        id: category.id,
+        name: category.name,
+        hint: "Produtos da categoria",
+        icon: "box-open" as IconName,
+      })),
+  ];
 
   const saveProduct = async (product: Product, listId: string) => {
     const created = await addListProduct({
@@ -212,6 +273,54 @@ export default function EmptyBasket() {
     } finally {
       setSavingName(false);
     }
+  };
+
+  const saveSectionName = async () => {
+    if (browse?.kind !== "category" || !browse.id || savingName) return;
+    const trimmed = sectionNameDraft.trim();
+    setEditingSection(false);
+    if (!trimmed || trimmed === browse.name) return;
+    try {
+      setSavingName(true);
+      const updated = await updateCategory(browse.id, trimmed);
+      setApiCategories((current) =>
+        current?.map((item) => (item.id === updated.id ? updated : item)) ??
+        current,
+      );
+      setBrowse({ kind: "category", id: updated.id, name: updated.name });
+      setBrowseItems(null);
+      setBrowseAttempt((attempt) => attempt + 1);
+    } catch (error) {
+      Alert.alert("Ops", errorMessage(error));
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const removeSection = () => {
+    if (browse?.kind !== "category" || !browse.id) return;
+    Alert.alert(
+      "Excluir seção",
+      `Ocultar "${browse.name}" das novas buscas? Os produtos da seção continuam existindo no catálogo.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteCategory(browse.id!);
+              setApiCategories((current) =>
+                current?.filter((item) => item.id !== browse.id) ?? current,
+              );
+              setBrowse(null);
+            } catch (error) {
+              Alert.alert("Ops", errorMessage(error));
+            }
+          },
+        },
+      ],
+    );
   };
 
   const goBack = () =>
@@ -340,6 +449,31 @@ export default function EmptyBasket() {
           />
         </View>
 
+        <View style={styles.catalogActions}>
+          <Pressable
+            style={styles.catalogAction}
+            onPress={() => {
+              setCatalogTab("PRODUCTS");
+              setCatalogInitialName("");
+              setCatalogVisible(true);
+            }}
+          >
+            <FontAwesome5 name="plus" size={13} color={colors.primary} />
+            <Text style={styles.catalogActionText}>Adicionar produto</Text>
+          </Pressable>
+          <Pressable
+            style={styles.catalogAction}
+            onPress={() => {
+              setCatalogTab("CATEGORIES");
+              setCatalogInitialName("");
+              setCatalogVisible(true);
+            }}
+          >
+            <FontAwesome5 name="folder-plus" size={13} color={colors.primary} />
+            <Text style={styles.catalogActionText}>Adicionar seção</Text>
+          </Pressable>
+        </View>
+
         {items.length === 0 ? (
           <Text style={styles.emptyText}>
             Sua cestinha está vazia. Bora encher?
@@ -366,20 +500,93 @@ export default function EmptyBasket() {
               </Pressable>
             </View>
           ) : (
-            renderProducts(searchResults, "Não achamos nada com esse nome.")
+            <>
+              {renderProducts(
+                searchResults,
+                "Não achamos nada com esse nome.",
+              )}
+              {searchResults.length === 0 && (
+                <Pressable
+                  style={styles.createFromSearch}
+                  onPress={() => {
+                    setCatalogTab("PRODUCTS");
+                    setCatalogInitialName(search.trim());
+                    setCatalogVisible(true);
+                  }}
+                >
+                  <FontAwesome5
+                    name="plus"
+                    size={13}
+                    color={colors.onPrimary}
+                  />
+                  <Text style={styles.createFromSearchText}>
+                    Cadastrar "{search.trim()}"
+                  </Text>
+                </Pressable>
+              )}
+            </>
           )
         ) : browse ? (
           <>
-            <Pressable
-              style={styles.browseHeader}
-              onPress={() => setBrowse(null)}
-              accessibilityLabel="Voltar para as seções"
-            >
-              <FontAwesome5 name="arrow-left" size={14} color={colors.primary} />
-              <Text style={styles.browseTitle}>
-                {browse.kind === "favorites" ? "Favoritos" : browse.name}
-              </Text>
-            </Pressable>
+            <View style={styles.browseHeader}>
+              <Pressable
+                style={styles.browseBack}
+                onPress={() => setBrowse(null)}
+                accessibilityLabel="Voltar para as seções"
+              >
+                <FontAwesome5
+                  name="arrow-left"
+                  size={14}
+                  color={colors.primary}
+                />
+              </Pressable>
+              {browse.kind === "category" && editingSection ? (
+                <TextInput
+                  style={[styles.browseTitle, styles.browseTitleInput]}
+                  value={sectionNameDraft}
+                  onChangeText={setSectionNameDraft}
+                  autoFocus
+                  selectTextOnFocus
+                  onBlur={saveSectionName}
+                  onSubmitEditing={saveSectionName}
+                  returnKeyType="done"
+                  maxLength={100}
+                />
+              ) : (
+                <Text style={styles.browseTitle}>
+                  {browse.kind === "favorites" ? "Favoritos" : browse.name}
+                </Text>
+              )}
+              {browse.kind === "category" && (
+                <View style={styles.sectionActions}>
+                  <Pressable
+                    style={styles.sectionAction}
+                    onPress={() => {
+                      setSectionNameDraft(browse.name);
+                      setEditingSection(true);
+                    }}
+                    accessibilityLabel="Editar seção"
+                  >
+                    <FontAwesome5
+                      name="pencil-alt"
+                      size={13}
+                      color={colors.primary}
+                    />
+                  </Pressable>
+                  <Pressable
+                    style={styles.sectionAction}
+                    onPress={removeSection}
+                    accessibilityLabel="Excluir seção"
+                  >
+                    <FontAwesome5
+                      name="trash-alt"
+                      size={13}
+                      color={colors.tertiary}
+                    />
+                  </Pressable>
+                </View>
+              )}
+            </View>
 
             {browseLoading ? (
               <ActivityIndicator
@@ -435,12 +642,16 @@ export default function EmptyBasket() {
 
             <Text style={styles.sectionTitle}>Explorar por seção</Text>
             <View style={styles.grid}>
-              {SECTIONS.map((section) => (
+              {sections.map((section) => (
                 <Pressable
                   key={section.name}
                   style={styles.sectionCard}
                   onPress={() =>
-                    setBrowse({ kind: "category", name: section.name })
+                    setBrowse({
+                      kind: "category",
+                      id: section.id,
+                      name: section.name,
+                    })
                   }
                   accessibilityLabel={`Abrir ${section.name}`}
                 >
@@ -490,6 +701,40 @@ export default function EmptyBasket() {
           </Pressable>
         </View>
       </BottomDock>
+      <CatalogManagerModal
+        visible={catalogVisible}
+        initialTab={catalogTab}
+        initialProductName={catalogInitialName}
+        onClose={() => setCatalogVisible(false)}
+        onProductCreated={async (product) => {
+          setCatalog((current) =>
+            current ? [product, ...current] : current,
+          );
+          setExtraCategories((current) => {
+            if (
+              !product.category ||
+              current.some((item) => item.id === product.category?.id)
+            ) {
+              return current;
+            }
+            return [...current, product.category];
+          });
+          if (catalogInitialName.trim() && list) {
+            await saveProduct(product, list.id);
+          }
+        }}
+        onCategoryCreated={(category) =>
+          setExtraCategories((current) => [...current, category])
+        }
+        onProductDeleted={(productId) => {
+          setCatalog((current) =>
+            current?.filter((item) => item.id !== productId) ?? current,
+          );
+          setBrowseItems((current) =>
+            current?.filter((item) => item.id !== productId) ?? current,
+          );
+        }}
+      />
     </View>
   );
 }
@@ -565,10 +810,46 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface1,
     borderRadius: radius.input,
   },
+  catalogActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  catalogAction: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface1,
+  },
+  catalogActionText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 13,
+    color: colors.primary,
+  },
   searchInput: {
     flex: 1,
     ...typography.body,
     color: colors.text,
+  },
+  createFromSearch: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    marginTop: spacing.md,
+  },
+  createFromSearchText: {
+    fontFamily: fonts.textBold,
+    fontSize: 14,
+    color: colors.onPrimary,
   },
   searchFeedback: {
     alignItems: "center",
@@ -600,13 +881,34 @@ const styles = StyleSheet.create({
   browseHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
     minHeight: TOUCH_TARGET,
     marginBottom: spacing.md,
   },
+  browseBack: {
+    width: 40,
+    height: TOUCH_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   browseTitle: {
+    flex: 1,
     ...typography.sectionTitle,
     color: colors.text,
+  },
+  browseTitleInput: {
+    paddingVertical: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.primary,
+  },
+  sectionActions: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  sectionAction: {
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
   },
   retryText: {
     fontFamily: fonts.textBold,

@@ -6,17 +6,20 @@ import {
   type ListStatus,
 } from "@/components/listSection";
 import { CreateListModal } from "@/components/modal/createOrCopyModal";
+import { BottomDock } from "@/components/modal/bottomDock";
 import { getListProducts } from "@/services/listProducts";
-import { getLists } from "@/services/lists";
+import { deleteList, getLists } from "@/services/lists";
 import { getUserInfo } from "@/services/session";
 import type { ListProduct, ShoppingList } from "@/services/types";
-import { colors, radius, spacing, typography } from "@/theme";
+import { colors, fonts, radius, spacing, typography } from "@/theme";
 import { errorMessage, greeting } from "@/theme/listStatus";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -61,6 +64,7 @@ export default function Home() {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [groups, setGroups] = useState<Groups>(EMPTY_GROUPS);
   const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<ListCardData | null>(null);
 
   const [userName, setUserName] = useState<string>("");
   const [userAvatar, setUserAvatar] = useState<string>("");
@@ -129,8 +133,32 @@ export default function Home() {
 
   const hasAnyList = SECTIONS.some(({ status }) => groups[status].total > 0);
 
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const card = pendingDelete;
+    try {
+      await deleteList(card.id);
+      setPendingDelete(null);
+      setGroups((current) => {
+        const next = { ...current };
+        next[card.status] = {
+          ...current[card.status],
+          items: current[card.status].items.filter(
+            (item) => item.id !== card.id,
+          ),
+          total: Math.max(current[card.status].total - 1, 0),
+        };
+        return next;
+      });
+    } catch (error) {
+      setPendingDelete(null);
+      Alert.alert("Ops", errorMessage(error));
+    }
+  };
+
   return (
-    <ScrollView
+    <View style={styles.screen}>
+      <ScrollView
       style={styles.container}
       contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xxl }}
       keyboardShouldPersistTaps="handled"
@@ -173,6 +201,7 @@ export default function Home() {
                 params: { listId: String(list.id) },
               })
             }
+            onListDelete={setPendingDelete}
           />
         ))
       ) : (
@@ -203,11 +232,47 @@ export default function Home() {
           });
         }}
       />
-    </ScrollView>
+      </ScrollView>
+      <BottomDock active="/tabs/home" />
+      <Modal
+        transparent
+        visible={pendingDelete !== null}
+        animationType="fade"
+        onRequestClose={() => setPendingDelete(null)}
+      >
+        <Pressable
+          style={styles.deleteOverlay}
+          onPress={() => setPendingDelete(null)}
+        >
+          <Pressable style={styles.deleteDialog}>
+            <Text style={styles.deleteTitle}>Apagar cestinha?</Text>
+            <Text style={styles.deleteMessage}>
+              "{pendingDelete?.title}" e seus itens serão removidos. Esta ação
+              não pode ser desfeita.
+            </Text>
+            <View style={styles.deleteActions}>
+              <Pressable
+                style={styles.cancelDelete}
+                onPress={() => setPendingDelete(null)}
+              >
+                <Text style={styles.cancelDeleteText}>Cancelar</Text>
+              </Pressable>
+              <Pressable style={styles.confirmDelete} onPress={confirmDelete}>
+                <Text style={styles.confirmDeleteText}>Apagar</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -249,5 +314,59 @@ const styles = StyleSheet.create({
   buttonContainer: {
     marginTop: spacing.xxl,
     width: "100%",
+  },
+  deleteOverlay: {
+    flex: 1,
+    padding: spacing.screen,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteDialog: {
+    width: "100%",
+    maxWidth: 420,
+    padding: spacing.xl,
+    gap: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface1,
+  },
+  deleteTitle: {
+    ...typography.sectionTitle,
+    color: colors.text,
+  },
+  deleteMessage: {
+    ...typography.body,
+    color: colors.textSecondary,
+  },
+  deleteActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  cancelDelete: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  cancelDeleteText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 15,
+    color: colors.text,
+  },
+  confirmDelete: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.tertiary,
+  },
+  confirmDeleteText: {
+    fontFamily: fonts.textBold,
+    fontSize: 15,
+    color: colors.onPrimary,
   },
 });

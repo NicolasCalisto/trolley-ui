@@ -1,4 +1,5 @@
 import { FontAwesome5 } from "@expo/vector-icons";
+import { BottomDock } from "@/components/modal/bottomDock";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -213,6 +214,7 @@ export default function FavoritesScreen() {
           }}
         />
       )}
+      <BottomDock active="/tabs/favorites" />
     </View>
   );
 }

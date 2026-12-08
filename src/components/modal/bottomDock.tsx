@@ -200,6 +200,7 @@ export function BottomDock({ active, children }: BottomDockProps) {
 
 const styles = StyleSheet.create({
   dock: {
+    flexShrink: 0,
     paddingHorizontal: spacing.screen,
     justifyContent: "flex-end",
   },

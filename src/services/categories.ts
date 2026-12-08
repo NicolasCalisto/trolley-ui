@@ -11,3 +11,14 @@ export function createCategory(payload: {
 }): Promise<Category> {
   return request<Category>("/categories", { method: "POST", body: payload });
 }
+
+export function updateCategory(id: number, name: string): Promise<Category> {
+  return request<Category>(`/categories/${id}`, {
+    method: "PATCH",
+    body: { name },
+  });
+}
+
+export function deleteCategory(id: number): Promise<{ deleted?: string }> {
+  return request(`/categories/${id}`, { method: "DELETE" });
+}

@@ -1,5 +1,6 @@
-import { colors, spacing, typography } from "@/theme";
+import { colors, fonts, radius, spacing, typography } from "@/theme";
 import { FontAwesome5 } from "@expo/vector-icons";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 // Valores que ainda não vi no seu tema: mova para "@/theme" quando puder.
@@ -26,6 +27,7 @@ type SectionProps = {
   lists: ListCardData[];
   onSeeAllPress: () => void;
   onListPress: (list: ListCardData) => void;
+  onListDelete: (list: ListCardData) => void;
 };
 
 const currency = (value: number) =>
@@ -49,20 +51,26 @@ const timeAgo = (iso: string) => {
 
 function ListCard({
   list,
-  onPress,
+  onOpen,
+  onDelete,
 }: {
   list: ListCardData;
-  onPress: () => void;
+  onOpen: () => void;
+  onDelete: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const progress =
     list.itemCount > 0 ? list.checkedCount / list.itemCount : 0;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
+    <View style={styles.card}>
+      <Pressable
+        onPress={() => setExpanded((current) => !current)}
+        accessibilityRole="button"
+        accessibilityLabel={`${expanded ? "Recolher" : "Expandir"} ${list.title}`}
+        accessibilityState={{ expanded }}
+        style={({ pressed }) => pressed && styles.cardPressed}
+      >
       <View style={styles.titleRow}>
         <Text style={styles.cardTitle} numberOfLines={1}>
           {list.title}
@@ -112,7 +120,37 @@ function ListCard({
           {itemsLabel(list.itemCount)} • Estimado: {currency(list.estimate)}
         </Text>
       )}
-    </Pressable>
+      </Pressable>
+
+      {expanded && (
+        <View style={styles.actions}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={onOpen}
+            accessibilityLabel={`Ver ${list.title}`}
+          >
+            <FontAwesome5
+              name="shopping-basket"
+              size={13}
+              color={colors.primary}
+            />
+            <Text style={styles.actionText}>Ver cestinha</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.actionButton, styles.deleteButton]}
+            onPress={onDelete}
+            accessibilityLabel={`Apagar ${list.title}`}
+          >
+            <FontAwesome5
+              name="trash-alt"
+              size={13}
+              color={colors.tertiary}
+            />
+            <Text style={[styles.actionText, styles.deleteText]}>Apagar</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -122,6 +160,7 @@ export function ListSection({
   lists,
   onSeeAllPress,
   onListPress,
+  onListDelete,
 }: SectionProps) {
   // Seção sem cestinhas não aparece (sem título vazio).
   if (total === 0) return null;
@@ -142,7 +181,8 @@ export function ListSection({
           <ListCard
             key={list.id}
             list={list}
-            onPress={() => onListPress(list)}
+            onOpen={() => onListPress(list)}
+            onDelete={() => onListDelete(list)}
           />
         ))}
       </View>
@@ -178,6 +218,32 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface1,
     borderRadius: CARD_RADIUS,
     padding: spacing.lg,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  actionButton: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  deleteButton: {
+    backgroundColor: "rgba(248,113,113,0.12)",
+  },
+  actionText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 14,
+    color: colors.primary,
+  },
+  deleteText: {
+    color: colors.tertiary,
   },
   cardPressed: {
     opacity: 0.85,

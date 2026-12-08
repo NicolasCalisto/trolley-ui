@@ -12,7 +12,9 @@ import {
 } from "@expo-google-fonts/quicksand";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { NavigationBar } from "expo-navigation-bar";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import {
   initialWindowMetrics,
   SafeAreaProvider,
@@ -40,6 +42,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      {Platform.OS === "android" && <NavigationBar hidden />}
       <Stack
         screenOptions={{
           headerShown: false,

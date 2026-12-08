@@ -1,4 +1,5 @@
 import { CreateListModal } from "@/components/modal/createOrCopyModal";
+import { BottomDock } from "@/components/modal/bottomDock";
 import { colors } from "@/theme";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -38,6 +39,7 @@ export default function NewListChooser() {
           });
         }}
       />
+      <BottomDock active="/tabs/newList" />
     </View>
   );
 }

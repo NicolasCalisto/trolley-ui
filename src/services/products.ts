@@ -20,6 +20,7 @@ export function getProducts(
 export function createProduct(payload: {
   name: string;
   categoryId?: number;
+  saleType?: "UNIT" | "WEIGHT";
   lastPrice?: number;
   active?: boolean;
 }): Promise<Product> {

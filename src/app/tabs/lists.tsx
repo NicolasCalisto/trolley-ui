@@ -24,7 +24,14 @@ import {
   updateListName,
 } from "../../services/lists";
 import type { ShoppingList, ShoppingListStatus } from "../../services/types";
-import { colors, radius, spacing, TOUCH_TARGET, typography } from "../../theme";
+import {
+  colors,
+  fonts,
+  radius,
+  spacing,
+  TOUCH_TARGET,
+  typography,
+} from "../../theme";
 import { errorMessage, LIST_STATUS } from "../../theme/listStatus";
 
 const STATUS_FILTERS: { label: string; value?: ShoppingListStatus }[] = [
@@ -65,6 +72,7 @@ export default function ListsScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const loadLists = useCallback(async () => {
     try {
@@ -181,6 +189,7 @@ export default function ListsScreen() {
         />
       ) : (
         <FlatList
+          style={styles.list}
           data={rows}
           keyExtractor={(row) =>
             row.kind === "header" ? `header-${row.status}` : row.list.id
@@ -215,8 +224,20 @@ export default function ListsScreen() {
 
             const item = row.list;
             const badge = LIST_STATUS[item.status];
+            const expanded = expandedId === item.id;
             return (
-              <View style={styles.card}>
+              <View style={styles.cardShell}>
+                <TouchableOpacity
+                  style={styles.card}
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    setExpandedId((current) =>
+                      current === item.id ? null : item.id,
+                    )
+                  }
+                  accessibilityLabel={`${expanded ? "Recolher" : "Expandir"} ${item.name}`}
+                  accessibilityState={{ expanded }}
+                >
                 <View style={styles.listInfo}>
                   {editingId === item.id ? (
                     <TextInput
@@ -275,35 +296,60 @@ export default function ListsScreen() {
 
                 <TouchableOpacity
                   style={styles.openButton}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/planning",
-                      params: { listId: item.id },
-                    })
-                  }
-                  accessibilityLabel={`Abrir ${item.name}`}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    setExpandedId(expanded ? null : item.id);
+                  }}
+                  accessibilityLabel={`${expanded ? "Recolher" : "Expandir"} ${item.name}`}
                 >
                   <FontAwesome5
-                    name="chevron-right"
+                    name={expanded ? "chevron-down" : "chevron-right"}
                     size={12}
                     color={colors.textSecondary}
                   />
                 </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.deleteButton}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    handleDelete(item);
-                  }}
-                  accessibilityLabel={`Apagar ${item.name}`}
-                >
-                  <FontAwesome5
-                    name="trash-alt"
-                    size={16}
-                    color={colors.tertiary}
-                  />
                 </TouchableOpacity>
+
+                {expanded && (
+                  <View style={styles.cardActions}>
+                    <TouchableOpacity
+                      style={styles.cardAction}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/planning",
+                          params: { listId: item.id },
+                        })
+                      }
+                      accessibilityLabel={`Ver ${item.name}`}
+                    >
+                      <FontAwesome5
+                        name="shopping-basket"
+                        size={13}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.cardActionText}>Ver cestinha</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.cardAction, styles.cardActionDelete]}
+                      onPress={() => handleDelete(item)}
+                      accessibilityLabel={`Apagar ${item.name}`}
+                    >
+                      <FontAwesome5
+                        name="trash-alt"
+                        size={13}
+                        color={colors.tertiary}
+                      />
+                      <Text
+                        style={[
+                          styles.cardActionText,
+                          styles.cardActionDeleteText,
+                        ]}
+                      >
+                        Apagar
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             );
           }}
@@ -354,16 +400,23 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
+  list: {
+    flex: 1,
+  },
   groupTitle: {
     ...typography.sectionTitle,
     color: colors.text,
     paddingTop: spacing.md,
   },
+  cardShell: {
+    backgroundColor: colors.surface1,
+    borderRadius: radius.card,
+    overflow: "hidden",
+  },
   card: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.surface1,
-    borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.md,
     minHeight: 56,
@@ -410,6 +463,33 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET,
     alignItems: "center",
     justifyContent: "center",
+  },
+  cardActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  cardAction: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  cardActionDelete: {
+    backgroundColor: "rgba(248,113,113,0.12)",
+  },
+  cardActionText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 14,
+    color: colors.primary,
+  },
+  cardActionDeleteText: {
+    color: colors.tertiary,
   },
   openButton: {
     width: TOUCH_TARGET - 12,

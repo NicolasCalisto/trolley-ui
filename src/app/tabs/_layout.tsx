@@ -1,8 +1,7 @@
-import { colors, fonts, radius, spacing } from "@/theme";
+import { colors } from "@/theme";
 import { FontAwesome5 } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { ColorValue, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type TabIconProps = {
   name:
@@ -27,9 +26,6 @@ function TabIcon({ name, label, color, focused }: TabIconProps) {
 }
 
 export default function TabsLayout() {
-  const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, spacing.md);
-
   return (
     <Tabs
       screenOptions={{
@@ -38,14 +34,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.onPrimary,
         tabBarInactiveTintColor: colors.textSecondary,
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarStyle: {
-          backgroundColor: colors.surface1,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          paddingBottom: Math.max(bottomPadding, 12),
-          paddingTop: spacing.md,
-          minHeight: 76,
-        },
+        tabBarStyle: { display: "none" },
       }}
     >
       {/* Rota 1: cestinhas/home */}
@@ -119,25 +108,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  activeTab: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.primary,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-  },
-  activeLabel: {
-    fontFamily: fonts.textMedium,
-    fontSize: 13,
-    color: colors.onPrimary,
-  },
-  inactiveTab: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  activeTab: {},
+  inactiveTab: {},
+  activeLabel: {},
 });
