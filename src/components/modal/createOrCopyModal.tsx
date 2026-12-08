@@ -41,8 +41,22 @@ export const CreateListModal: React.FC<CreateOrCopyModal> = ({
   const [step, setStep] = useState<"OPTIONS" | "COPY">("OPTIONS");
   const [recentLists, setRecentLists] = useState<ShoppingList[]>([]);
   const [loading, setLoading] = useState(false);
-  const [copyingId, setCopyingId] = useState<number | null>(null);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [hasLists, setHasLists] = useState(false);
+
+  // A opção de copiar só existe se a conta já tiver ao menos uma cestinha.
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    getLists()
+      .then((lists) => active && setHasLists(lists.length > 0))
+      .catch(() => active && setHasLists(false));
+    return () => {
+      active = false;
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) {
@@ -157,6 +171,7 @@ export const CreateListModal: React.FC<CreateOrCopyModal> = ({
                     </View>
                   </TouchableOpacity>
 
+                  {hasLists && (
                   <TouchableOpacity
                     style={styles.optionCard}
                     activeOpacity={0.7}
@@ -170,6 +185,7 @@ export const CreateListModal: React.FC<CreateOrCopyModal> = ({
                       </Text>
                     </View>
                   </TouchableOpacity>
+                  )}
                 </>
               ) : loading ? (
                 <ActivityIndicator

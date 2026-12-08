@@ -16,6 +16,7 @@ interface CustomButtonProps {
   onPress: () => void;
   style?: StyleProp<ViewStyle>; // Permite customizar o container (largura, margem, etc)
   textStyle?: StyleProp<TextStyle>; // Permite customizar o texto (fonte, tamanho, etc)
+  disabled?: boolean;
 }
 
 export default function CustomButton({
@@ -24,6 +25,7 @@ export default function CustomButton({
   onPress,
   style,
   textStyle,
+  disabled = false,
 }: CustomButtonProps) {
   const isPrimary = type === "primary";
   const isDestructive = type === "destructive";
@@ -39,10 +41,12 @@ export default function CustomButton({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.buttonContainer,
         type === "outline" && styles.outlineButton,
         { backgroundColor: getBackgroundColor(pressed) },
+        disabled && { opacity: 0.5 },
         style, // O estilo passado por fora SEMPRE vem por último para sobrescrever o padrão
       ]}
     >

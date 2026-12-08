@@ -2,7 +2,7 @@ import { buildQuery, request } from "./api";
 import type { DeletedResponse, Product } from "./types";
 
 export interface ProductFilters {
-  id?: number;
+  id?: string;
   name?: string;
   category?: string;
   active?: boolean;
@@ -26,6 +26,6 @@ export function createProduct(payload: {
   return request<Product>("/products", { method: "POST", body: payload });
 }
 
-export function deleteProduct(id: number): Promise<DeletedResponse> {
+export function deleteProduct(id: string): Promise<DeletedResponse> {
   return request<DeletedResponse>(`/products/${id}`, { method: "DELETE" });
 }

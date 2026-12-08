@@ -5,18 +5,35 @@ import type {
   ShoppingListStatus,
 } from "./types";
 
-export function getLists(
+// A API devolve `createdAt`; o app usa `createDate`.
+type ListResponse = Omit<ShoppingList, "createDate"> & {
+  createdAt?: string;
+  createDate?: string;
+};
+
+const normalizeList = (list: ListResponse): ShoppingList => ({
+  ...list,
+  createDate: list.createdAt ?? list.createDate ?? new Date().toISOString(),
+});
+
+export async function getLists(
   status?: ShoppingListStatus,
   signal?: AbortSignal,
 ): Promise<ShoppingList[]> {
-  return request<ShoppingList[]>(`/lists${buildQuery({ status })}`, { signal });
+  const lists = await request<ListResponse[]>(
+    `/lists${buildQuery({ status })}`,
+    { signal },
+  );
+  return lists.map(normalizeList);
 }
 
-export function getListById(
-  id: number,
+export async function getListById(
+  id: string,
   signal?: AbortSignal,
 ): Promise<ShoppingList> {
-  return request<ShoppingList>(`/lists/${id}`, { signal });
+  return normalizeList(
+    await request<ListResponse>(`/lists/${id}`, { signal }),
+  );
 }
 
 export interface CreateListInput {
@@ -42,7 +59,7 @@ export function createList(name: string): Promise<ShoppingList> {
 }
 
 export function updateListStatus(
-  id: number,
+  id: string,
   status: ShoppingListStatus,
 ): Promise<ShoppingList> {
   return request<ShoppingList>(`/lists/${id}/status${buildQuery({ status })}`, {
@@ -50,10 +67,22 @@ export function updateListStatus(
   });
 }
 
+export async function updateListName(
+  id: string,
+  name: string,
+): Promise<ShoppingList> {
+  return normalizeList(
+    await request<ListResponse>(`/lists/${id}/name`, {
+      method: "PATCH",
+      body: { name },
+    }),
+  );
+}
+
 export function duplicateLastList(): Promise<ShoppingList> {
   return request<ShoppingList>("/lists/duplicate-last", { method: "POST" });
 }
 
-export function deleteList(id: number): Promise<DeletedResponse> {
+export function deleteList(id: string): Promise<DeletedResponse> {
   return request<DeletedResponse>(`/lists/${id}`, { method: "DELETE" });
 }

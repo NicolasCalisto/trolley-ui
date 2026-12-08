@@ -1,6 +1,10 @@
 import { FontAwesome5 } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -8,31 +12,59 @@ import {
     RefreshControl,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
 
-import { deleteList, getLists } from "../../services/lists";
+import { BottomDock } from "../../components/modal/bottomDock";
+import {
+  deleteList,
+  getLists,
+  updateListName,
+} from "../../services/lists";
 import type { ShoppingList, ShoppingListStatus } from "../../services/types";
 import { colors, radius, spacing, TOUCH_TARGET, typography } from "../../theme";
 import { errorMessage, LIST_STATUS } from "../../theme/listStatus";
 
 const STATUS_FILTERS: { label: string; value?: ShoppingListStatus }[] = [
   { label: "Todas" },
-  { label: LIST_STATUS.PLANNING.label, value: "PLANNING" },
-  { label: LIST_STATUS.SHOPPING.label, value: "SHOPPING" },
+  { label: "Criando", value: "PLANNING" },
+  { label: "Ir ao mercado", value: "SHOPPING" },
   { label: LIST_STATUS.FINISHED.label, value: "FINISHED" },
 ];
 
+const STATUS_ORDER: ShoppingListStatus[] = [
+  "PLANNING",
+  "SHOPPING",
+  "FINISHED",
+];
+
+const STATUS_TITLES: Record<ShoppingListStatus, string> = {
+  PLANNING: "Criando",
+  SHOPPING: "Ir ao mercado",
+  FINISHED: "Compras feitas",
+};
+
+type ListRow =
+  | { kind: "header"; status: ShoppingListStatus }
+  | { kind: "list"; list: ShoppingList };
+
 export default function ListsScreen() {
   const router = useRouter();
+  const { status: initialStatus } = useLocalSearchParams<{
+    status?: ShoppingListStatus;
+  }>();
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [status, setStatus] = useState<ShoppingListStatus | undefined>(
-    undefined,
+    initialStatus,
   );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   const loadLists = useCallback(async () => {
     try {
@@ -54,14 +86,34 @@ export default function ListsScreen() {
     }, [loadLists]),
   );
 
+  const rows = useMemo<ListRow[]>(() => {
+    const result: ListRow[] = [];
+    for (const listStatus of STATUS_ORDER) {
+      if (status && listStatus !== status) continue;
+      const group = lists
+        .filter((item) => item.status === listStatus)
+        .sort(
+          (a, b) =>
+            new Date(b.createDate).getTime() -
+            new Date(a.createDate).getTime(),
+        );
+      if (!group.length) continue;
+      result.push({ kind: "header", status: listStatus });
+      result.push(
+        ...group.map((list): ListRow => ({ kind: "list", list })),
+      );
+    }
+    return result;
+  }, [lists, status]);
+
   const handleDelete = (list: ShoppingList) => {
     Alert.alert(
-      "Esvaziar cestinha",
-      `Esvaziar "${list.name}"? Os itens não poderão ser recuperados.`,
+      "Apagar cestinha",
+      `Apagar "${list.name}"? Os itens não poderão ser recuperados.`,
       [
         { text: "Voltar", style: "cancel" },
         {
-          text: "Esvaziar",
+          text: "Apagar",
           style: "destructive",
           onPress: async () => {
             try {
@@ -74,6 +126,25 @@ export default function ListsScreen() {
         },
       ],
     );
+  };
+
+  const saveName = async (list: ShoppingList) => {
+    if (savingName) return;
+    const trimmed = nameDraft.trim();
+    setEditingId(null);
+    if (!trimmed || trimmed === list.name) return;
+
+    try {
+      setSavingName(true);
+      const updated = await updateListName(list.id, trimmed);
+      setLists((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (err) {
+      Alert.alert("Ops", errorMessage(err));
+    } finally {
+      setSavingName(false);
+    }
   };
 
   return (
@@ -110,8 +181,10 @@ export default function ListsScreen() {
         />
       ) : (
         <FlatList
-          data={lists}
-          keyExtractor={(item) => String(item.id)}
+          data={rows}
+          keyExtractor={(row) =>
+            row.kind === "header" ? `header-${row.status}` : row.list.id
+          }
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
@@ -131,23 +204,54 @@ export default function ListsScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item: row }) => {
+            if (row.kind === "header") {
+              return (
+                <Text style={styles.groupTitle}>
+                  {STATUS_TITLES[row.status]}
+                </Text>
+              );
+            }
+
+            const item = row.list;
             const badge = LIST_STATUS[item.status];
             return (
-              <TouchableOpacity
-                style={styles.card}
-                activeOpacity={0.7}
-                onPress={() =>
-                  router.push({
-                    pathname: "/planning",
-                    params: { listId: String(item.id) },
-                  })
-                }
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.listName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
+              <View style={styles.card}>
+                <View style={styles.listInfo}>
+                  {editingId === item.id ? (
+                    <TextInput
+                      style={[styles.listName, styles.listNameInput]}
+                      value={nameDraft}
+                      onChangeText={setNameDraft}
+                      onBlur={() => saveName(item)}
+                      onSubmitEditing={() => saveName(item)}
+                      autoFocus
+                      selectTextOnFocus
+                      maxLength={60}
+                      returnKeyType="done"
+                      editable={!savingName}
+                      onFocus={(event) => event.stopPropagation()}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.nameAction}
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        setEditingId(item.id);
+                        setNameDraft(item.name);
+                      }}
+                      accessibilityLabel={`Editar nome de ${item.name}`}
+                    >
+                      <Text style={styles.listName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <FontAwesome5
+                        name="pencil-alt"
+                        size={10}
+                        color={colors.textSecondary}
+                      />
+                    </TouchableOpacity>
+                  )}
                   <Text style={styles.listDate}>
                     {new Date(item.createDate).toLocaleDateString("pt-BR")}
                   </Text>
@@ -170,8 +274,29 @@ export default function ListsScreen() {
                 </View>
 
                 <TouchableOpacity
+                  style={styles.openButton}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/planning",
+                      params: { listId: item.id },
+                    })
+                  }
+                  accessibilityLabel={`Abrir ${item.name}`}
+                >
+                  <FontAwesome5
+                    name="chevron-right"
+                    size={12}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={styles.deleteButton}
-                  onPress={() => handleDelete(item)}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    handleDelete(item);
+                  }}
+                  accessibilityLabel={`Apagar ${item.name}`}
                 >
                   <FontAwesome5
                     name="trash-alt"
@@ -179,11 +304,12 @@ export default function ListsScreen() {
                     color={colors.tertiary}
                   />
                 </TouchableOpacity>
-              </TouchableOpacity>
+              </View>
             );
           }}
         />
       )}
+      <BottomDock active="/tabs/home" />
     </View>
   );
 }
@@ -228,6 +354,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
+  groupTitle: {
+    ...typography.sectionTitle,
+    color: colors.text,
+    paddingTop: spacing.md,
+  },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -239,6 +370,23 @@ const styles = StyleSheet.create({
   },
   listName: {
     ...typography.itemName,
+    color: colors.text,
+  },
+  listInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  nameAction: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  listNameInput: {
+    paddingVertical: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.primary,
     color: colors.text,
   },
   listDate: {
@@ -259,6 +407,12 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  openButton: {
+    width: TOUCH_TARGET - 12,
     height: TOUCH_TARGET,
     alignItems: "center",
     justifyContent: "center",

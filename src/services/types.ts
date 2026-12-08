@@ -5,17 +5,18 @@ export interface Category {
 }
 
 export interface Product {
-  id: number;
+  id: string;
   name: string;
   category: Category | null;
   lastPrice: number | null;
+  saleType?: "UNIT" | "WEIGHT";
   active: boolean;
 }
 
 export type ShoppingListStatus = "PLANNING" | "SHOPPING" | "FINISHED";
 
 export interface ShoppingList {
-  id: number;
+  id: string;
   name: string;
   status: ShoppingListStatus;
   createDate: string;
@@ -23,11 +24,10 @@ export interface ShoppingList {
 
 /** O backend devolve `checked`, mas o PUT espera `isChecked`. */
 export interface ListProduct {
-  id: number;
-  shoppingList: ShoppingList;
+  id: string;
   product: Product;
+  saleType?: "UNIT" | "WEIGHT";
   plannedQuantity: number;
-  lastPrice: number | null;
   currentPrice: number | null;
   actualQuantity: number | null;
   basePrice: number | null;

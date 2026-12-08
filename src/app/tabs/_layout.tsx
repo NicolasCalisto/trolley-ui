@@ -2,6 +2,7 @@ import { colors, fonts, radius, spacing } from "@/theme";
 import { FontAwesome5 } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { ColorValue, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type TabIconProps = {
   name:
@@ -9,7 +10,7 @@ type TabIconProps = {
     | "shopping-basket"
     | "plus"
     | "heart"
-    | "receipt-text-check-outline";
+    | "receipt";
   label: string;
   color: ColorValue;
   focused: boolean;
@@ -26,6 +27,9 @@ function TabIcon({ name, label, color, focused }: TabIconProps) {
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, spacing.md);
+
   return (
     <Tabs
       screenOptions={{
@@ -38,9 +42,9 @@ export default function TabsLayout() {
           backgroundColor: colors.surface1,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 76,
-          paddingBottom: 0,
+          paddingBottom: Math.max(bottomPadding, 12),
           paddingTop: spacing.md,
+          minHeight: 76,
         },
       }}
     >
@@ -56,6 +60,13 @@ export default function TabsLayout() {
               focused={focused}
             />
           ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="lists"
+        options={{
+          href: null,
         }}
       />
 

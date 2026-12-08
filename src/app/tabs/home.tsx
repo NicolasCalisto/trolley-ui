@@ -28,8 +28,8 @@ const PER_GROUP = 2;
 
 // Ordem em que as seções aparecem na tela.
 const SECTIONS: { status: ListStatus; title: string }[] = [
-  { status: "SHOPPING", title: "No mercado" }, // em compra
-  { status: "PLANNING", title: "Separando" }, // sendo montada
+  { status: "PLANNING", title: "Criando" },
+  { status: "SHOPPING", title: "Ir ao mercado" },
   { status: "FINISHED", title: "Tudo na sacola" }, // finalizada
 ];
 
@@ -143,10 +143,7 @@ export default function Home() {
           <UserAvatar
             size={40}
             avatarUri={userAvatar}
-            onPress={() => {
-              // Exemplo: ir para a tela de perfil/configurações ao clicar no avatar
-              // router.push("/tabs/profile");
-            }}
+            onPress={() => router.push("/profile")}
           />
         </View>
       </View>
@@ -168,11 +165,11 @@ export default function Home() {
             total={groups[status].total}
             lists={groups[status].items}
             onSeeAllPress={() =>
-              router.push({ pathname: "/tabs/lists", params: { status } })
+              router.push({ pathname: "/lists", params: { status } })
             }
             onListPress={(list) =>
               router.push({
-                pathname: "/tabs/planning",
+                pathname: "/planning",
                 params: { listId: String(list.id) },
               })
             }
@@ -196,12 +193,12 @@ export default function Home() {
         onClose={() => setIsModalVisible(false)}
         onCreateBlank={() => {
           setIsModalVisible(false);
-          router.push("/tabs/newList");
+          router.push("/createList");
         }}
         onCopied={(list) => {
           setIsModalVisible(false);
           router.push({
-            pathname: "/tabs/planning",
+            pathname: "/planning",
             params: { listId: String(list.id) },
           });
         }}

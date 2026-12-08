@@ -25,6 +25,13 @@ import { categoryEmoji } from "../../theme/categoryEmoji";
 import { errorMessage } from "../../theme/listStatus";
 import { ALL_CATEGORIES } from "./category";
 
+const normalizeText = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
 interface ProductPickerModalProps {
   visible: boolean;
   category: string;
@@ -65,10 +72,10 @@ export function ProductPickerModal({
     }
   }, [visible, loadProducts]);
 
-  const normalizedSearch = search.trim().toLowerCase();
+  const normalizedSearch = normalizeText(search);
   const visibleProducts = normalizedSearch
     ? products.filter((product) =>
-        product.name.toLowerCase().includes(normalizedSearch),
+        normalizeText(product.name).includes(normalizedSearch),
       )
     : products;
 

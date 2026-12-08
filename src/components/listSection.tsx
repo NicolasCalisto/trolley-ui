@@ -11,7 +11,7 @@ const CARD_RADIUS = 20;
 export type ListStatus = "PLANNING" | "SHOPPING" | "FINISHED";
 
 export type ListCardData = {
-  id: number;
+  id: string;
   title: string;
   status: ListStatus;
   itemCount: number;
@@ -44,13 +44,7 @@ const timeAgo = (iso: string) => {
   );
   if (days <= 0) return "hoje";
   if (days === 1) return "ontem";
-  if (days < 7) return `há ${days} dias`;
-  if (days < 30) {
-    const weeks = Math.floor(days / 7);
-    return weeks === 1 ? "há 1 semana" : `há ${weeks} semanas`;
-  }
-  const months = Math.floor(days / 30);
-  return months === 1 ? "há 1 mês" : `há ${months} meses`;
+  return `há ${days} dias`;
 };
 
 function ListCard({
@@ -87,7 +81,7 @@ function ListCard({
               <Text style={styles.progressStrong}>{list.checkedCount}</Text> de{" "}
               {list.itemCount} na sacola
             </Text>
-            <Text style={styles.meta}>Est. {currency(list.estimate)}</Text>
+            <Text style={styles.meta}>Estimado: {currency(list.estimate)}</Text>
           </View>
 
           <View style={styles.track}>
@@ -108,14 +102,14 @@ function ListCard({
 
       {list.status === "PLANNING" && (
         <Text style={styles.meta}>
-          {itemsLabel(list.itemCount)} • Est. {currency(list.estimate)} • Criada{" "}
+          {itemsLabel(list.itemCount)} • Estimado: {currency(list.estimate)} • Criada{" "}
           {timeAgo(list.date)}
         </Text>
       )}
 
       {list.status === "FINISHED" && (
         <Text style={styles.meta}>
-          {itemsLabel(list.itemCount)} • Est. {currency(list.estimate)}
+          {itemsLabel(list.itemCount)} • Estimado: {currency(list.estimate)}
         </Text>
       )}
     </Pressable>

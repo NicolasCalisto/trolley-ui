@@ -46,6 +46,29 @@ export async function clearToken(): Promise<void> {
   }
 }
 
+// Nome usado pelo restante do app para encerrar a sessão.
+export const clearSession = clearToken;
+
+export type SessionUser = {
+  id: string;
+  username: string;
+  email: string;
+  avatar: string | null;
+};
+
+// Atualiza só os dados do usuário, mantendo o token atual.
+export async function saveUserInfo(user: SessionUser): Promise<void> {
+  const userString = JSON.stringify(user);
+
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined") {
+      localStorage.setItem(USER_INFO_KEY, userString);
+    }
+  } else {
+    await SecureStore.setItemAsync(USER_INFO_KEY, userString);
+  }
+}
+
 export async function saveSession(
   token: string,
   user: {
