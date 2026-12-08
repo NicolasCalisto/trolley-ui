@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "trolley-ui",
+    "name": "Minha Cestinha",
     "slug": "trolley-ui",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.codeceira.trolleyui",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#121826"
@@ -36,6 +37,16 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "875d35c9-2468-4033-9923-d97ff6722928"
+      }
     }
   }
 }
