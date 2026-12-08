@@ -27,6 +27,8 @@ jobs:
 
       - name: Mostrar link do build
         run: |
-          URL=$(jq -r '.[0].buildDetailsPageUrl' build.json)
+          URL=$(jq -r '(.[0].buildDetailsPageUrl // .[0].artifacts.buildUrl // "nao encontrado - veja o build em expo.dev")' build.json)
           echo "Build pronto: $URL"
           echo "### Build pronto: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Campos retornados:"
+          jq -c 'if type=="array" then (.[0] | keys) else keys end' build.json
