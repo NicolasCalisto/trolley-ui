@@ -15,6 +15,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { NavigationBar } from "expo-navigation-bar";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { startWakeUp } from "@/services/wakeUpStore";
 import {
   initialWindowMetrics,
   SafeAreaProvider,
@@ -33,6 +34,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    startWakeUp();
     if (fontsLoaded) {
       SplashScreen.hideAsync();
     }

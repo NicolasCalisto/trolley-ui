@@ -6,6 +6,8 @@ import {
     Alert,
     Animated,
     FlatList,
+    Modal,
+    Pressable,
     StyleSheet,
     Text,
     TextInput,
@@ -17,8 +19,10 @@ import { ALL_CATEGORIES, CategoryTabs } from "../components/modal/category";
 import { BottomDock } from "../components/modal/bottomDock";
 import { ExpandingSearch } from "../components/expandingSearch";
 import { EditItemForm, isWeightItem } from "../components/modal/editItem";
+import { PurchaseDock } from "../components/purchaseDock";
 import { getCategories } from "../services/categories";
 import { getProducts } from "../services/products";
+import { addFavorite, getFavorites, removeFavorite } from "../services/favorites";
 import {
     addListProduct,
     deleteListProduct,
@@ -48,7 +52,7 @@ import {
     typography,
 } from "../theme";
 import { categoryEmoji } from "../theme/categoryEmoji";
-import { errorMessage } from "../theme/listStatus";
+import { errorMessage, LIST_STATUS } from "../theme/listStatus";
 
 const currency = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -91,6 +95,9 @@ export default function PlanningScreen() {
   }, [searchOpen, titleFade]);
   const [showUnbought, setShowUnbought] = useState(false);
   const [creatingMissing, setCreatingMissing] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const [favoritePending, setFavoritePending] = useState<string | null>(null);
+  const [finishConfirmVisible, setFinishConfirmVisible] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [savingName, setSavingName] = useState(false);
@@ -100,6 +107,14 @@ export default function PlanningScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchAttempt, setSearchAttempt] = useState(0);
   const searching = search.trim().length > 0;
+
+  useEffect(() => {
+    getFavorites()
+      .then((products) =>
+        setFavoriteIds(new Set(products.map((product) => product.id))),
+      )
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!searching || catalog !== null) return;
@@ -197,6 +212,32 @@ export default function PlanningScreen() {
 
     return [...visible].sort((a, b) => Number(a.checked) - Number(b.checked));
   }, [items, selectedCategory, list?.status, showUnbought]);
+
+  const toggleFavorite = async (product: Product) => {
+    if (favoritePending) return;
+    const wasFavorite = favoriteIds.has(product.id);
+    setFavoritePending(product.id);
+    setFavoriteIds((current) => {
+      const next = new Set(current);
+      if (wasFavorite) next.delete(product.id);
+      else next.add(product.id);
+      return next;
+    });
+    try {
+      if (wasFavorite) await removeFavorite(product.id);
+      else await addFavorite(product.id);
+    } catch (err) {
+      setFavoriteIds((current) => {
+        const next = new Set(current);
+        if (wasFavorite) next.add(product.id);
+        else next.delete(product.id);
+        return next;
+      });
+      Alert.alert("Ops", errorMessage(err));
+    } finally {
+      setFavoritePending(null);
+    }
+  };
 
   const checkedCount = useMemo(
     () => items.filter((item) => item.checked).length,
@@ -434,6 +475,7 @@ export default function PlanningScreen() {
 
   const shopping = list?.status === "SHOPPING";
   const finished = list?.status === "FINISHED";
+  const statusInfo = list ? LIST_STATUS[list.status] : LIST_STATUS.PLANNING;
 
   const searchField = (extraStyle?: object, onClear?: () => void) => (
     <View style={[styles.searchBar, extraStyle]}>
@@ -522,6 +564,21 @@ export default function PlanningScreen() {
               </>
             )}
           </Text>
+          <View
+            style={[
+              styles.statusTag,
+              { backgroundColor: `${statusInfo.color}26` },
+            ]}
+          >
+            <FontAwesome5
+              name={statusInfo.icon}
+              size={10}
+              color={statusInfo.color}
+            />
+            <Text style={[styles.statusTagText, { color: statusInfo.color }]}>
+              {statusInfo.label}
+            </Text>
+          </View>
         </Animated.View>
 
         {shopping && (
@@ -725,12 +782,15 @@ export default function PlanningScreen() {
         }
         renderItem={({ item }) => (
           <View style={styles.itemBox}>
-          <View style={[styles.itemCard, styles.itemRowSpacing]}>
+          <View style={styles.itemCard}>
             {/* Marcar itens só faz sentido durante a compra */}
             {list?.status === "SHOPPING" && (
               <TouchableOpacity
                 style={[styles.checkbox, item.checked && styles.checkboxChecked]}
                 onPress={() => handleToggleCheck(item)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: item.checked }}
+                accessibilityLabel={`${item.checked ? "Desmarcar" : "Marcar"} ${item.product.name}`}
               >
                 {item.checked && (
                   <FontAwesome5
@@ -763,6 +823,31 @@ export default function PlanningScreen() {
             </View>
 
             <TouchableOpacity
+              style={styles.favoriteButton}
+              onPress={() => toggleFavorite(item.product)}
+              disabled={favoritePending === item.product.id}
+              accessibilityLabel={
+                favoriteIds.has(item.product.id)
+                  ? `Desfavoritar ${item.product.name}`
+                  : `Favoritar ${item.product.name}`
+              }
+            >
+              <FontAwesome5
+                name="heart"
+                solid={favoriteIds.has(item.product.id)}
+                size={16}
+                color={
+                  favoriteIds.has(item.product.id)
+                    ? colors.tertiary
+                    : colors.textMuted
+                }
+              />
+            </TouchableOpacity>
+
+          </View>
+          {!finished && (
+          <View style={styles.itemControls}>
+            <TouchableOpacity
               style={styles.editButton}
               onPress={() =>
                 setEditingId((current) => (current === item.id ? null : item.id))
@@ -775,8 +860,6 @@ export default function PlanningScreen() {
                 color={colors.textSecondary}
               />
             </TouchableOpacity>
-
-            {/* CONTROLES DE QUANTIDADE */}
             <View style={styles.quantityContainer}>
               <TouchableOpacity
                 style={styles.qtyButton}
@@ -805,7 +888,6 @@ export default function PlanningScreen() {
               {isWeightItem(item) ? "KG" : "UN"}
             </Text>
 
-            {/* BOTÃO REMOVER */}
             <TouchableOpacity
               style={styles.deleteButton}
               onPress={() => handleRemoveItem(item)}
@@ -817,6 +899,7 @@ export default function PlanningScreen() {
               />
             </TouchableOpacity>
           </View>
+          )}
 
           {editingId === item.id && (
             <EditItemForm
@@ -835,23 +918,20 @@ export default function PlanningScreen() {
       )}
 
       <BottomDock active={finished ? "/tabs/finished" : "/tabs/home"}>
-        {/* RODAPÉ / BOTÃO IR PRO MERCADO */}
+        {shopping ? (
+          <PurchaseDock
+            cartTotal={currency(cartTotal)}
+            estimate={currency(total)}
+            checkedCount={checkedCount}
+            onFinish={() => setFinishConfirmVisible(true)}
+          />
+        ) : (
         <View style={styles.footer}>
           {finished ? (
             <Text style={styles.totalText}>
               Total da compra:{" "}
               <Text style={styles.totalValue}>{currency(cartTotal)}</Text>
             </Text>
-          ) : shopping ? (
-            <View>
-              <Text style={styles.totalText}>
-                No carrinho:{" "}
-                <Text style={styles.totalValue}>{currency(cartTotal)}</Text>
-              </Text>
-              <Text style={styles.estimateHint}>
-                Estimativa: {currency(total)}
-              </Text>
-            </View>
           ) : (
             <Text style={styles.totalText}>
               Estimativa:{" "}
@@ -865,23 +945,58 @@ export default function PlanningScreen() {
                 (shopping ? checkedCount === 0 : items.length === 0) &&
                   styles.disabledButton,
               ]}
-              onPress={shopping ? handleFinishShopping : handleStartShopping}
-              disabled={shopping ? checkedCount === 0 : items.length === 0}
+              onPress={handleStartShopping}
+              disabled={items.length === 0}
             >
               <FontAwesome5
-                name={shopping ? "cash-register" : "shopping-cart"}
+                name="shopping-cart"
                 size={16}
                 color={colors.onPrimary}
               />
               <Text style={styles.startShoppingText}>
-                {shopping
-                  ? `Finalizar compra (${checkedCount})`
-                  : `Ir pro mercado (${items.length})`}
+                Ir pro mercado ({items.length})
               </Text>
             </TouchableOpacity>
           )}
         </View>
+        )}
       </BottomDock>
+
+      <Modal
+        transparent
+        visible={finishConfirmVisible}
+        animationType="fade"
+        onRequestClose={() => setFinishConfirmVisible(false)}
+      >
+        <Pressable
+          style={styles.confirmOverlay}
+          onPress={() => setFinishConfirmVisible(false)}
+        >
+          <Pressable style={styles.confirmDialog}>
+            <Text style={styles.confirmTitle}>Tudo no carrinho?</Text>
+            <Text style={styles.confirmMessage}>
+              Vamos ao caixa? A cestinha será marcada como finalizada.
+            </Text>
+            <View style={styles.confirmActions}>
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={() => setFinishConfirmVisible(false)}
+              >
+                <Text style={styles.confirmCancelText}>Ainda não</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmOk}
+                onPress={() => {
+                  setFinishConfirmVisible(false);
+                  handleFinishShopping();
+                }}
+              >
+                <Text style={styles.confirmOkText}>OK, vamos ao caixa</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -950,6 +1065,20 @@ const styles = StyleSheet.create({
   subtitleNumber: {
     ...typography.numberSmall,
     color: colors.textSecondary,
+  },
+  statusTag: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 28,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+  },
+  statusTagText: {
+    fontFamily: fonts.textBold,
+    fontSize: 12,
   },
   unboughtRow: {
     flexDirection: "row",
@@ -1047,10 +1176,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface1,
     borderRadius: radius.card,
   },
-  // Espelha o respiro do botão de excluir (48px de toque com ícone de 16px).
-  itemRowSpacing: {
-    paddingLeft: spacing.xl,
-  },
   itemCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -1059,6 +1184,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     minHeight: 56,
     gap: spacing.md,
+  },
+  itemControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  favoriteButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
   },
   checkbox: {
     width: 28,
@@ -1078,11 +1216,13 @@ const styles = StyleSheet.create({
   },
   itemInfo: {
     flex: 1,
+    minWidth: 120,
     gap: 2,
   },
   itemName: {
     ...typography.itemName,
     color: colors.text,
+    fontSize: 15,
   },
   itemNameChecked: {
     color: colors.textMuted,
@@ -1090,7 +1230,7 @@ const styles = StyleSheet.create({
   },
   itemCategory: {
     fontFamily: fonts.text,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.textSecondary,
   },
   itemPrice: {
@@ -1130,11 +1270,69 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  controlSpacer: {
+    flex: 1,
+  },
   deleteButton: {
     width: TOUCH_TARGET - 8,
     height: TOUCH_TARGET - 8,
     alignItems: "center",
     justifyContent: "center",
+  },
+  confirmOverlay: {
+    flex: 1,
+    padding: spacing.screen,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.65)",
+  },
+  confirmDialog: {
+    width: "100%",
+    maxWidth: 420,
+    padding: spacing.xl,
+    gap: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface1,
+  },
+  confirmTitle: {
+    ...typography.sectionTitle,
+    color: colors.text,
+  },
+  confirmMessage: {
+    ...typography.body,
+    color: colors.textSecondary,
+  },
+  confirmActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  confirmCancel: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  confirmCancelText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 14,
+    color: colors.text,
+  },
+  confirmOk: {
+    flex: 1.35,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  confirmOkText: {
+    fontFamily: fonts.textBold,
+    fontSize: 14,
+    color: colors.onPrimary,
+    textAlign: "center",
   },
   emptyContainer: {
     alignItems: "center",

@@ -390,10 +390,10 @@ const styles = StyleSheet.create({
 
   illustration: {
     width: "100%",
-    height: 360,
+    height: 300,
     resizeMode: "contain",
-    marginTop: 48,
-    marginBottom: spacing.md,
+    marginTop: spacing.xl,
+    marginBottom: spacing.lg,
   },
   titlePrincipal: {
     fontFamily: fonts.textBold,

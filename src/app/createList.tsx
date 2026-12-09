@@ -84,6 +84,8 @@ export default function NewList() {
         <View style={styles.form}>
           <Text style={styles.label}>Nome da cestinha</Text>
           <CustomInput
+            style={styles.nameInput}
+            containerStyle={styles.nameInputContainer}
             value={name}
             onChangeText={setName}
             placeholder="Ex.: Compras do mês"
@@ -164,6 +166,12 @@ const styles = StyleSheet.create({
   label: {
     ...typography.label,
     color: colors.textSecondary,
+  },
+  nameInput: {
+    fontSize: 18,
+  },
+  nameInputContainer: {
+    minHeight: 72,
   },
   footer: {
     paddingTop: spacing.xxl,

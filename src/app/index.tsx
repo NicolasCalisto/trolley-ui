@@ -1,8 +1,16 @@
 import CustomButton from "@/components/customButton";
+import { WakeUpAnimation } from "@/components/wakeUpAnimation";
 import { authErrorMessage, login } from "@/services/auth";
 import { colors, fonts, radius, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { useEffect } from "react";
+import {
+  ensureWakeUp,
+  getWakeUpStatus,
+  subscribeWakeUp,
+} from "@/services/wakeUpStore";
+import type { WakeUpStatus } from "@/services/wakeUp";
 import {
   Alert,
   Image,
@@ -14,13 +22,18 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function Index() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [isLoginModalVisible, setIsLoginModalVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [wakeStatus, setWakeStatus] = useState<WakeUpStatus>(getWakeUpStatus);
+
+  useEffect(() => subscribeWakeUp(setWakeStatus), []);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -30,6 +43,9 @@ export default function Index() {
 
     try {
       setLoading(true);
+      if (wakeStatus !== "ready") {
+        void ensureWakeUp();
+      }
 
       // O login agora já busca o token, bate no /users/me e salva tudo na sessão
       await login({ email, password });
@@ -47,7 +63,10 @@ export default function Index() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ flexGrow: 1 }}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: spacing.xl + insets.top },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <Image
@@ -99,6 +118,9 @@ export default function Index() {
             </Text>
 
             <View style={styles.formContainer}>
+              {wakeStatus === "pending" && (
+                <WakeUpAnimation />
+              )}
               <TextInput
                 style={styles.input}
                 placeholder="E-mail"
@@ -122,7 +144,7 @@ export default function Index() {
                 title={loading ? "Entrando..." : "Entrar na conta"}
                 type="primary"
                 onPress={handleLogin}
-                // disabled={loading} // Descomente caso o seu CustomButton aceite a propriedade disabled
+                disabled={loading}
               />
             </View>
           </View>
@@ -138,19 +160,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     paddingHorizontal: spacing.screen,
   },
+  content: {
+    flexGrow: 1,
+    paddingBottom: spacing.xxl + 32,
+  },
   illustration: {
     width: "100%",
-    height: 360,
+    height: 300,
     resizeMode: "contain",
-    marginTop: 84,
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   titlePrincipal: {
     fontFamily: fonts.textBold,
     fontSize: 40,
     color: colors.primary,
-    marginTop: spacing.md,
-    margin: spacing.xl,
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.md,
     textAlign: "center",
   },
   title: {
@@ -166,8 +193,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   buttonContainer: {
-    marginTop: "auto",
-    marginBottom: 120,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.xxl,
     paddingTop: spacing.xxl,
     gap: spacing.md,
   },
