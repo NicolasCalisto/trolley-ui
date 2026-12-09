@@ -7,7 +7,11 @@ import {
   updateListStatus,
 } from "@/services/lists";
 import { getProducts } from "@/services/products";
-import { getFavorites } from "@/services/favorites";
+import {
+  addFavorite,
+  getFavorites,
+  removeFavorite,
+} from "@/services/favorites";
 import {
   deleteCategory,
   getCategories,
@@ -94,6 +98,7 @@ export default function EmptyBasket() {
 
   // Ao voltar da tela da cestinha, recarrega os itens (podem ter sido removidos).
   const [favoriteProducts, setFavoriteProducts] = useState<Product[]>([]);
+  const [favoritePending, setFavoritePending] = useState<string | null>(null);
   const currentListId = list?.id;
   useFocusEffect(
     useCallback(() => {
@@ -248,6 +253,30 @@ export default function EmptyBasket() {
     }
   };
 
+  const toggleFavorite = async (product: Product) => {
+    if (favoritePending) return;
+    const exists = favoriteProducts.some((item) => item.id === product.id);
+    setFavoritePending(product.id);
+    setFavoriteProducts((current) =>
+      exists
+        ? current.filter((item) => item.id !== product.id)
+        : [product, ...current],
+    );
+    try {
+      if (exists) await removeFavorite(product.id);
+      else await addFavorite(product.id);
+    } catch (error) {
+      setFavoriteProducts((current) =>
+        exists
+          ? [product, ...current]
+          : current.filter((item) => item.id !== product.id),
+      );
+      Alert.alert("Ops", errorMessage(error));
+    } finally {
+      setFavoritePending(null);
+    }
+  };
+
   const goShopping = async () => {
     if (!list || items.length === 0) return;
     try {
@@ -342,6 +371,29 @@ export default function EmptyBasket() {
                   {currency(product.lastPrice ?? 0)}
                 </Text>
               </View>
+              <Pressable
+                style={styles.favoriteButton}
+                onPress={() => toggleFavorite(product)}
+                disabled={favoritePending === product.id}
+                accessibilityLabel={
+                  favoriteProducts.some((item) => item.id === product.id)
+                    ? `Desfavoritar ${product.name}`
+                    : `Favoritar ${product.name}`
+                }
+              >
+                <FontAwesome5
+                  name="heart"
+                  solid={favoriteProducts.some(
+                    (item) => item.id === product.id,
+                  )}
+                  size={16}
+                  color={
+                    favoriteProducts.some((item) => item.id === product.id)
+                      ? colors.tertiary
+                      : colors.textMuted
+                  }
+                />
+              </Pressable>
               <Pressable
                 style={[styles.addCircle, added && styles.addCircleDone]}
                 disabled={added || addingName !== null}
@@ -867,6 +919,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   searchResultDetails: { flex: 1 },
+  favoriteButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addCircle: {
     width: 40,
     height: 40,

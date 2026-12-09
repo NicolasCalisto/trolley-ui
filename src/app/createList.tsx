@@ -12,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -53,14 +52,16 @@ export default function NewList() {
   return (
     <KeyboardAvoidingView
       style={styles.overlay}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "android" ? 0 : spacing.md}
     >
       <Pressable style={StyleSheet.absoluteFill} onPress={() => router.back()} />
-      <ScrollView
-        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        bounces={false}
+      <View
+        style={[
+          styles.sheet,
+          styles.content,
+          { paddingBottom: insets.bottom + spacing.xl },
+        ]}
       >
         <View style={styles.indicator} />
         <View style={styles.header}>
@@ -84,6 +85,8 @@ export default function NewList() {
         <View style={styles.form}>
           <Text style={styles.label}>Nome da cestinha</Text>
           <CustomInput
+            style={styles.nameInput}
+            containerStyle={styles.nameInputContainer}
             value={name}
             onChangeText={setName}
             placeholder="Ex.: Compras do mês"
@@ -91,6 +94,7 @@ export default function NewList() {
             maxLength={60}
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
+            blurOnSubmit={false}
           />
         </View>
 
@@ -106,7 +110,7 @@ export default function NewList() {
             />
           )}
         </View>
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -118,8 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
-    flexGrow: 0,
-    maxHeight: "82%",
+    width: "100%",
     backgroundColor: colors.surface1,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
@@ -158,15 +161,21 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   form: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
     gap: spacing.md,
   },
   label: {
     ...typography.label,
     color: colors.textSecondary,
   },
+  nameInput: {
+    fontSize: 16,
+  },
+  nameInputContainer: {
+    height: TOUCH_TARGET + 8,
+  },
   footer: {
-    paddingTop: spacing.xxl,
+    paddingTop: spacing.xl,
   },
   button: {
     width: "100%",

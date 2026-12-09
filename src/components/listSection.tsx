@@ -101,10 +101,12 @@ function ListCard({
             />
           </View>
 
-          <View style={styles.continueButton}>
-            <Text style={styles.continueText}>Continuar comprando</Text>
-            <FontAwesome5 name="arrow-right" size={14} color={colors.text} />
-          </View>
+          {!expanded && (
+            <Pressable style={styles.continueButton} onPress={onOpen}>
+              <Text style={styles.continueText}>Ir às compras</Text>
+              <FontAwesome5 name="arrow-right" size={14} color={colors.text} />
+            </Pressable>
+          )}
         </>
       )}
 

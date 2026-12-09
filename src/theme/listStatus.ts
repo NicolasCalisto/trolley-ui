@@ -12,12 +12,12 @@ export const LIST_STATUS: Record<
 > = {
   PLANNING: {
     label: "Criando",
-    color: colors.secondary,
+    color: colors.primary,
     icon: "clipboard-list",
   },
   SHOPPING: {
     label: "Ir ao mercado",
-    color: colors.primary,
+    color: colors.tertiary,
     icon: "shopping-cart",
   },
   FINISHED: {

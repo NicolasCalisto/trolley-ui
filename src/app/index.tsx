@@ -1,8 +1,15 @@
 import CustomButton from "@/components/customButton";
+import { WakeUpAnimation } from "@/components/wakeUpAnimation";
 import { authErrorMessage, login } from "@/services/auth";
 import { colors, fonts, radius, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ensureWakeUp,
+  getWakeUpStatus,
+  subscribeWakeUp,
+} from "@/services/wakeUpStore";
+import type { WakeUpStatus } from "@/services/wakeUp";
 import {
   Alert,
   Image,
@@ -14,13 +21,46 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function Index() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [isLoginModalVisible, setIsLoginModalVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [wakeStatus, setWakeStatus] = useState<WakeUpStatus>(getWakeUpStatus);
+  const [showWakeAnimation, setShowWakeAnimation] = useState(
+    wakeStatus === "pending",
+  );
+  const minimumAnimationTimer = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const startedAt = Date.now();
+    setShowWakeAnimation(true);
+    return subscribeWakeUp((next) => {
+      setWakeStatus(next);
+      if (next !== "pending") {
+        const remaining = Math.max(0, 1600 - (Date.now() - startedAt));
+        minimumAnimationTimer.current = setTimeout(
+          () => setShowWakeAnimation(false),
+          remaining,
+        );
+      }
+    });
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (minimumAnimationTimer.current) {
+        clearTimeout(minimumAnimationTimer.current);
+      }
+    },
+    [],
+  );
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -30,6 +70,9 @@ export default function Index() {
 
     try {
       setLoading(true);
+      if (wakeStatus !== "ready") {
+        void ensureWakeUp();
+      }
 
       // O login agora já busca o token, bate no /users/me e salva tudo na sessão
       await login({ email, password });
@@ -47,7 +90,10 @@ export default function Index() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ flexGrow: 1 }}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: spacing.xl + insets.top },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <Image
@@ -63,6 +109,12 @@ export default function Index() {
         Monte suas cestinhas, acompanhe o que já foi pra sacola e saiba quanto
         vai gastar antes de chegar no caixa.
       </Text>
+
+      {showWakeAnimation && (
+        <View style={styles.wakeEntry}>
+          <WakeUpAnimation />
+        </View>
+      )}
 
       <View style={styles.buttonContainer}>
         <CustomButton
@@ -99,6 +151,9 @@ export default function Index() {
             </Text>
 
             <View style={styles.formContainer}>
+              {showWakeAnimation && (
+                <WakeUpAnimation />
+              )}
               <TextInput
                 style={styles.input}
                 placeholder="E-mail"
@@ -122,7 +177,7 @@ export default function Index() {
                 title={loading ? "Entrando..." : "Entrar na conta"}
                 type="primary"
                 onPress={handleLogin}
-                // disabled={loading} // Descomente caso o seu CustomButton aceite a propriedade disabled
+                disabled={loading}
               />
             </View>
           </View>
@@ -138,19 +193,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     paddingHorizontal: spacing.screen,
   },
+  content: {
+    flexGrow: 1,
+    paddingBottom: spacing.xxl + 32,
+  },
   illustration: {
     width: "100%",
-    height: 360,
+    height: 300,
     resizeMode: "contain",
-    marginTop: 84,
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  wakeEntry: {
+    alignItems: "center",
+    marginTop: spacing.lg,
   },
   titlePrincipal: {
     fontFamily: fonts.textBold,
     fontSize: 40,
     color: colors.primary,
-    marginTop: spacing.md,
-    margin: spacing.xl,
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.md,
     textAlign: "center",
   },
   title: {
@@ -166,8 +230,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   buttonContainer: {
-    marginTop: "auto",
-    marginBottom: 120,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.xxl,
     paddingTop: spacing.xxl,
     gap: spacing.md,
   },
