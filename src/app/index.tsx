@@ -3,8 +3,7 @@ import { WakeUpAnimation } from "@/components/wakeUpAnimation";
 import { authErrorMessage, login } from "@/services/auth";
 import { colors, fonts, radius, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ensureWakeUp,
   getWakeUpStatus,
@@ -32,8 +31,36 @@ export default function Index() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [wakeStatus, setWakeStatus] = useState<WakeUpStatus>(getWakeUpStatus);
+  const [showWakeAnimation, setShowWakeAnimation] = useState(
+    wakeStatus === "pending",
+  );
+  const minimumAnimationTimer = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
-  useEffect(() => subscribeWakeUp(setWakeStatus), []);
+  useEffect(() => {
+    const startedAt = Date.now();
+    setShowWakeAnimation(true);
+    return subscribeWakeUp((next) => {
+      setWakeStatus(next);
+      if (next !== "pending") {
+        const remaining = Math.max(0, 1600 - (Date.now() - startedAt));
+        minimumAnimationTimer.current = setTimeout(
+          () => setShowWakeAnimation(false),
+          remaining,
+        );
+      }
+    });
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (minimumAnimationTimer.current) {
+        clearTimeout(minimumAnimationTimer.current);
+      }
+    },
+    [],
+  );
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -83,6 +110,12 @@ export default function Index() {
         vai gastar antes de chegar no caixa.
       </Text>
 
+      {showWakeAnimation && (
+        <View style={styles.wakeEntry}>
+          <WakeUpAnimation />
+        </View>
+      )}
+
       <View style={styles.buttonContainer}>
         <CustomButton
           title="Criar conta"
@@ -118,7 +151,7 @@ export default function Index() {
             </Text>
 
             <View style={styles.formContainer}>
-              {wakeStatus === "pending" && (
+              {showWakeAnimation && (
                 <WakeUpAnimation />
               )}
               <TextInput
@@ -170,6 +203,10 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     marginTop: spacing.md,
     marginBottom: spacing.lg,
+  },
+  wakeEntry: {
+    alignItems: "center",
+    marginTop: spacing.lg,
   },
   titlePrincipal: {
     fontFamily: fonts.textBold,

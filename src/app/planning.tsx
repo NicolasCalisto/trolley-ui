@@ -818,9 +818,16 @@ export default function PlanningScreen() {
               </Text>
               <Text style={styles.itemCategory}>
                 {item.product.category?.name ?? "Sem categoria"} ·{" "}
-                <Text style={styles.itemPrice}>{currency(priceOf(item))}</Text>
+                <Text style={styles.itemPrice}>
+                  {currency(priceOf(item))}{" "}
+                  {isWeightItem(item) ? "o Kg" : "a unidade"}
+                </Text>
               </Text>
             </View>
+
+            <Text style={styles.itemTotal}>
+              {currency(priceOf(item) * item.plannedQuantity)}
+            </Text>
 
             <TouchableOpacity
               style={styles.favoriteButton}
@@ -883,10 +890,6 @@ export default function PlanningScreen() {
                 <FontAwesome5 name="plus" size={12} color={colors.primary} />
               </TouchableOpacity>
             </View>
-
-            <Text style={styles.unitLabel}>
-              {isWeightItem(item) ? "KG" : "UN"}
-            </Text>
 
             <TouchableOpacity
               style={styles.deleteButton}
@@ -1010,6 +1013,7 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: "center",
     justifyContent: "center",
+    marginLeft: spacing.sm,
     gap: spacing.md,
     paddingHorizontal: spacing.xxl,
   },
@@ -1223,6 +1227,13 @@ const styles = StyleSheet.create({
     ...typography.itemName,
     color: colors.text,
     fontSize: 15,
+    flexShrink: 1,
+  },
+  itemTotal: {
+    ...typography.number,
+    color: colors.text,
+    textAlign: "right",
+    marginRight: spacing.md,
   },
   itemNameChecked: {
     color: colors.textMuted,
@@ -1257,12 +1268,6 @@ const styles = StyleSheet.create({
     // Largura fixa: cabe 4 dígitos sem mexer no layout da linha.
     width: 48,
     textAlign: "center",
-  },
-  unitLabel: {
-    width: 24,
-    fontFamily: fonts.textMedium,
-    fontSize: 12,
-    color: colors.textSecondary,
   },
   editButton: {
     width: TOUCH_TARGET - 8,

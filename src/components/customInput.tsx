@@ -46,6 +46,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     width: "100%",
     minHeight: TOUCH_TARGET + 8,
+    height: TOUCH_TARGET + 8,
     borderRadius: radius.input,
     borderWidth: 1,
     borderColor: colors.border,
@@ -60,6 +61,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.text,
     fontSize: 16,
     width: "100%",
-    height: "100%",
+    height: TOUCH_TARGET - 8,
+    paddingVertical: 0,
   },
 });
