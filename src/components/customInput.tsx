@@ -1,19 +1,31 @@
 import { useState } from "react";
-import { StyleSheet, TextInput, TextInputProps, View } from "react-native";
+import {
+  StyleProp,
+  StyleSheet,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewStyle,
+} from "react-native";
 
 import { colors, fonts, radius, TOUCH_TARGET } from "@/theme";
 
 interface CustomInputProps extends TextInputProps {
-  // Você pode adicionar propriedades customizadas aqui no futuro (ex: ícones, mensagens de erro)
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
-export default function CustomInput({ style, ...rest }: CustomInputProps) {
+export default function CustomInput({
+  style,
+  containerStyle,
+  ...rest
+}: CustomInputProps) {
   const [isFocused, setIsFocused] = useState(false);
 
   return (
     <View
       style={[
         styles.container,
+        containerStyle,
         // Destaca a borda com a cor da marca quando o usuário clica no input
         isFocused && styles.containerFocused,
       ]}
@@ -34,6 +46,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     width: "100%",
     minHeight: TOUCH_TARGET + 8,
+    height: TOUCH_TARGET + 8,
     borderRadius: radius.input,
     borderWidth: 1,
     borderColor: colors.border,
@@ -48,6 +61,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.text,
     fontSize: 16,
     width: "100%",
-    height: "100%",
+    height: TOUCH_TARGET - 8,
+    paddingVertical: 0,
   },
 });

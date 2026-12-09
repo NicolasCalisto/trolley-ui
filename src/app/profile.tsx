@@ -259,6 +259,7 @@ export default function Profile() {
           <Text style={styles.cardTitle}>Nome</Text>
           <CustomInput
             value={username}
+            containerStyle={styles.compactInput}
             onChangeText={setUsername}
             placeholder="Seu nome"
             maxLength={50}
@@ -470,5 +471,8 @@ const styles = StyleSheet.create({
   warning: {
     ...typography.body,
     color: colors.tertiary,
+  },
+  compactInput: {
+    minHeight: 48,
   },
 });

@@ -2,7 +2,7 @@ import { API_BASE_URL } from "./api";
 import { clearSession, getToken, saveSession } from "./session";
 
 // O Render pode demorar para "acordar" a API na primeira chamada.
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 90_000;
 
 export type RegisterInput = {
   username: string;
